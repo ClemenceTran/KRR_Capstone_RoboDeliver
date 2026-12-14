@@ -1,0 +1,79 @@
+@prefix hosp: <http://example.org/hospital#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+hosp:Capability a rdfs:Class .
+
+hosp:DeliveryTask a rdfs:Class .
+
+hosp:Robot a rdfs:Class .
+
+hosp:Zone a rdfs:Class .
+
+hosp:Robot1 a hosp:Robot ;
+    hosp:hasCapability hosp:MedicineDelivery ;
+    hosp:locatedIn hosp:Pharmacy ;
+    hosp:restrictedIn hosp:ICU .
+
+hosp:Robot2 a hosp:Robot ;
+    hosp:hasCapability hosp:SampleDelivery ;
+    hosp:locatedIn hosp:Laboratory ;
+    hosp:restrictedIn hosp:Pharmacy .
+
+hosp:Robot3 a hosp:Robot ;
+    hosp:hasCapability hosp:EquipmentDelivery .
+
+hosp:Task1 a hosp:DeliveryTask ;
+    hosp:destination hosp:Pharmacy ;
+    hosp:requiresCapability hosp:MedicineDelivery .
+
+hosp:Task2 a hosp:DeliveryTask ;
+    hosp:destination hosp:ICU ;
+    hosp:requiresCapability hosp:MedicineDelivery .
+
+hosp:Task3 a hosp:DeliveryTask ;
+    hosp:destination hosp:Laboratory ;
+    hosp:requiresCapability hosp:SampleDelivery .
+
+hosp:Task4 a hosp:DeliveryTask ;
+    hosp:destination hosp:GeneralWard ;
+    hosp:requiresCapability hosp:EquipmentDelivery .
+
+hosp:Task5 a hosp:DeliveryTask ;
+    hosp:destination hosp:Pharmacy ;
+    hosp:requiresCapability hosp:SampleDelivery .
+
+hosp:destination a rdf:Property ;
+    rdfs:domain hosp:DeliveryTask ;
+    rdfs:range hosp:Zone .
+
+hosp:hasCapability a rdf:Property ;
+    rdfs:domain hosp:Robot ;
+    rdfs:range hosp:Capability .
+
+hosp:locatedIn a rdf:Property ;
+    rdfs:domain hosp:Robot ;
+    rdfs:range hosp:Zone .
+
+hosp:requiresCapability a rdf:Property ;
+    rdfs:domain hosp:DeliveryTask ;
+    rdfs:range hosp:Capability .
+
+hosp:restrictedIn a rdf:Property ;
+    rdfs:domain hosp:Robot ;
+    rdfs:range hosp:Zone .
+
+hosp:GeneralWard a hosp:Zone .
+
+hosp:EquipmentDelivery a hosp:Capability .
+
+hosp:ICU a hosp:Zone .
+
+hosp:Laboratory a hosp:Zone .
+
+hosp:MedicineDelivery a hosp:Capability .
+
+hosp:SampleDelivery a hosp:Capability .
+
+hosp:Pharmacy a hosp:Zone .
+
