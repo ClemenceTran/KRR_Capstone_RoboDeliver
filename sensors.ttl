@@ -1,0 +1,14 @@
+@prefix hosp: <http://example.org/hospital#> .
+
+# Simulated human-presence readings (snapshot demo_001). Laboratory: no reading = unknown.
+hosp:Entrance hosp:hasHumanStatus hosp:Clear .
+hosp:Reception hosp:hasHumanStatus hosp:Present .
+hosp:SecondaryHallway hosp:hasHumanStatus hosp:Clear .
+hosp:Storage hosp:hasHumanStatus hosp:Clear .
+hosp:EmergencyRoom hosp:hasHumanStatus hosp:Clear .
+hosp:ICU hosp:hasHumanStatus hosp:Clear .
+hosp:OperatingRoom hosp:hasHumanStatus hosp:Clear .
+hosp:GeneralWard hosp:hasHumanStatus hosp:Present .
+hosp:MainHallway hosp:hasHumanStatus hosp:Clear .
+hosp:MedicalHallway hosp:hasHumanStatus hosp:Clear .
+hosp:Pharmacy hosp:hasHumanStatus hosp:Clear .

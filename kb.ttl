@@ -16,8 +16,7 @@ hosp:Zone a rdfs:Class .
 
 hosp:Robot1 a hosp:Robot ;
     hosp:hasCapability hosp:EquipmentDelivery,
-        hosp:MedicineDelivery,
-        hosp:SampleDelivery ;
+        hosp:MedicineDelivery ;
     hosp:locatedIn hosp:Pharmacy ;
     hosp:restrictedIn hosp:ICU,
         hosp:OperatingRoom .
@@ -155,8 +154,7 @@ hosp:restrictedIn a rdf:Property ;
     rdfs:range hosp:Zone .
 
 hosp:Entrance a hosp:Zone ;
-    hosp:adjacentTo hosp:MainHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:MainHallway .
 
 hosp:Present a hosp:HumanPresenceStatus .
 
@@ -164,56 +162,46 @@ hosp:Laboratory a hosp:Zone ;
     hosp:adjacentTo hosp:SecondaryHallway .
 
 hosp:Reception a hosp:Zone ;
-    hosp:adjacentTo hosp:MainHallway ;
-    hosp:hasHumanStatus hosp:Present .
+    hosp:adjacentTo hosp:MainHallway .
 
 hosp:SecondaryHallway a hosp:Zone ;
     hosp:adjacentTo hosp:Laboratory,
         hosp:MedicalHallway,
-        hosp:OperatingRoom ;
-    hosp:hasHumanStatus hosp:Clear .
+        hosp:OperatingRoom .
 
 hosp:Storage a hosp:Zone ;
-    hosp:adjacentTo hosp:MainHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:MainHallway .
 
 hosp:EmergencyRoom a hosp:Zone ;
-    hosp:adjacentTo hosp:MedicalHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:MedicalHallway .
 
 hosp:ICU a hosp:Zone ;
-    hosp:adjacentTo hosp:MedicalHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:MedicalHallway .
 
 hosp:Low a hosp:Priority .
 
 hosp:OperatingRoom a hosp:Zone ;
-    hosp:adjacentTo hosp:SecondaryHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:SecondaryHallway .
 
 hosp:GeneralWard a hosp:Zone ;
-    hosp:adjacentTo hosp:MedicalHallway ;
-    hosp:hasHumanStatus hosp:Present .
+    hosp:adjacentTo hosp:MedicalHallway .
 
 hosp:MainHallway a hosp:Zone ;
     hosp:adjacentTo hosp:Entrance,
         hosp:MedicalHallway,
         hosp:Pharmacy,
         hosp:Reception,
-        hosp:Storage ;
-    hosp:hasHumanStatus hosp:Clear .
+        hosp:Storage .
 
 hosp:MedicalHallway a hosp:Zone ;
     hosp:adjacentTo hosp:EmergencyRoom,
         hosp:GeneralWard,
         hosp:ICU,
         hosp:MainHallway,
-        hosp:SecondaryHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+        hosp:SecondaryHallway .
 
 hosp:Pharmacy a hosp:Zone ;
-    hosp:adjacentTo hosp:MainHallway ;
-    hosp:hasHumanStatus hosp:Clear .
+    hosp:adjacentTo hosp:MainHallway .
 
 hosp:SampleDelivery a hosp:Capability .
 
@@ -226,4 +214,11 @@ hosp:MedicineDelivery a hosp:Capability .
 hosp:Clear a hosp:HumanPresenceStatus .
 
 hosp:Normal a hosp:Priority .
+
+hosp:Annex a hosp:Zone .
+
+hosp:Task21 a hosp:DeliveryTask ;
+    hosp:destination hosp:Annex ;
+    hosp:hasPriority hosp:Normal ;
+    hosp:requiresCapability hosp:EquipmentDelivery .
 
