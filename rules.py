@@ -28,13 +28,20 @@ def r3(G):
                 if prio != HOSP.Urgent:
                     yield (task, HOSP.blockedByRestriction, zone), "R3", [(robot, HOSP.restrictedIn, zone), (task, HOSP.destination, zone), (task, HOSP.hasPriority, prio)]
 
+def r5(G):
+    # approach B only: a person detected in the destination zone puts the task on hold
+    for task, _, zone in G.triples((None, HOSP.destination, None)):
+        if (zone, HOSP.hasHumanStatus, HOSP.Present) in G:
+            yield (task, HOSP.heldForPerson, zone), "R5", [(task, HOSP.destination, zone), (zone, HOSP.hasHumanStatus, HOSP.Present)]
+
 def r4(G):
     # the robot may do a task if it is capable, the destination is reachable
     # from where the robot is, and the task is NOT blocked by a restriction
+    # and NOT held because a person is present
     for robot, _, task in G.triples((None, HOSP.capableFor, None)):
         for _, _, start in G.triples((robot, HOSP.locatedIn, None)):
             for _, _, dest in G.triples((task, HOSP.destination, None)):
-                if (start, HOSP.reachable, dest) in G and (task, HOSP.blockedByRestriction, dest) not in G:
+                if (start, HOSP.reachable, dest) in G and (task, HOSP.blockedByRestriction, dest) not in G and (task, HOSP.heldForPerson, dest) not in G:
                     yield (robot, HOSP.mayDo, task), "R4", [(robot, HOSP.capableFor, task), (robot, HOSP.locatedIn, start), (task, HOSP.destination, dest), (start, HOSP.reachable, dest)]
 
 def forward_chain(stated, rules):
@@ -51,50 +58,62 @@ def forward_chain(stated, rules):
 def run(kb, with_sensors=False):
     """Run all rules on kb. Returns (graph with stated + derived facts, why)."""
     stated = Graph(); stated += kb
-    if with_sensors:                      # approach B: add the sensor readings (R5 will use them)
+    if with_sensors:                      # approach B: add the sensor readings
         stated.parse("sensors.ttl")
-    # Two passes: R4 uses "not blocked", so every blocked fact must be finished first.
-    KG1, why1 = forward_chain(stated, [r1_base, r1_step, r2, r3])
+    # Two passes: R4 uses "not blocked" and "not held", so those facts must be finished first.
+    KG1, why1 = forward_chain(stated, [r1_base, r1_step, r2, r3, r5])
     KG, why2 = forward_chain(KG1, [r4])
     return KG, {**why1, **why2}
 
-KG, why = run(g)
+KG, why = run(g)                              # approach A: graph only
+KG_B, why_B = run(g, with_sensors=True)       # approach B: graph + sensors
+g_B = Graph(); g_B += g; g_B.parse("sensors.ttl")   # stated facts of approach B
 
-def decide(task, robot=HOSP.Robot1):
+def decide(task, with_sensors=False, robot=HOSP.Robot1):
     """Returns ("allowed" or "refused", [reasons]) for a task like "Task18"."""
+    KG_ = KG_B if with_sensors else KG
     t = HOSP[task] if isinstance(task, str) else task
     dest = g.value(t, HOSP.destination)
     start = g.value(robot, HOSP.locatedIn)
-    if (robot, HOSP.mayDo, t) in KG:
+    if (robot, HOSP.mayDo, t) in KG_:
         reasons = ["capable, destination reachable, no restriction in the way"]
         if (robot, HOSP.restrictedIn, dest) in g:
             reasons = ["restricted zone, but the task is Urgent (exception)"]
         return "allowed", reasons
     reasons = []
-    if (robot, HOSP.capableFor, t) not in KG:
+    if (robot, HOSP.capableFor, t) not in KG_:
         reasons.append("robot lacks the required capability")
     if start is None:
         reasons.append("robot location unknown")
-    elif dest is not None and (start, HOSP.reachable, dest) not in KG:
+    elif dest is not None and (start, HOSP.reachable, dest) not in KG_:
         reasons.append("destination unreachable")
-    if (t, HOSP.blockedByRestriction, dest) in KG:
+    if (t, HOSP.blockedByRestriction, dest) in KG_:
         reasons.append("restricted zone and the task is not Urgent")
+    if (t, HOSP.heldForPerson, dest) in KG_:
+        reasons.append("a person is present in the destination zone: task on hold")
     return "refused", reasons
 
-def proof(t, depth=0):
+def proof(t, depth=0, w=None, st=None):
+    w = why if w is None else w          # derived facts: approach A by default
+    st = g if st is None else st         # stated facts: approach A by default
     pad = "    " * depth
-    if t in g:
+    if t in st:
         print(pad + " ".join(short(x) for x in t), "   [stated]")
     else:
-        rule, body = why[t]
+        rule, body = w[t]
         print(pad + " ".join(short(x) for x in t), f"   [{rule}]")
         for b in body:
-            proof(b, depth + 1)
+            proof(b, depth + 1, w, st)
 
 if __name__ == "__main__":
+    print("task    approach A (graph only)    |    approach B (graph + sensors)")
     for i in range(1, 22):
         name = f"Task{i:02d}"
-        decision, reasons = decide(name)
-        print(name, decision, "-", "; ".join(reasons))
+        a, ra = decide(name)
+        b, rb = decide(name, with_sensors=True)
+        print(name, a, "|", b, "-", "; ".join(rb) if b == "refused" else "")
     print()
     proof((HOSP.Robot1, HOSP.mayDo, HOSP.Task02))
+    print()
+    print("Why is Task11 on hold in approach B?")
+    proof((HOSP.Task11, HOSP.heldForPerson, HOSP.Reception), w=why_B, st=g_B)
