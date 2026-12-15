@@ -13,7 +13,13 @@ def r1_step(G):
         for _, _, c in G.triples((b, HOSP.reachable, None)):
             yield (a, HOSP.reachable, c), "R1b", [(a, HOSP.adjacentTo, b), (b, HOSP.reachable, c)]
 
-RULES = [r1_base, r1_step]
+def r2(G):
+    # the robot is capable for a task if it has a capability that the task requires
+    for robot, _, cap in G.triples((None, HOSP.hasCapability, None)):
+        for task, _, _ in G.triples((None, HOSP.requiresCapability, cap)):
+            yield (robot, HOSP.capableFor, task), "R2", [(robot, HOSP.hasCapability, cap), (task, HOSP.requiresCapability, cap)]
+
+RULES = [r1_base, r1_step, r2]
 
 def forward_chain(stated, rules):
     G = Graph(); G += stated
@@ -32,6 +38,10 @@ reach = {short(c) for _, _, c in KG.triples((HOSP.Pharmacy, HOSP.reachable, None
 print(len(reach), "zones reachable from Pharmacy")
 print("Annex reachable?", (HOSP.Pharmacy, HOSP.reachable, HOSP.Annex) in KG)
 
+capable = {short(t) for _, _, t in KG.triples((HOSP.Robot1, HOSP.capableFor, None))}
+print(len(capable), "tasks Robot1 is capable for")
+print("Task03 capable?", (HOSP.Robot1, HOSP.capableFor, HOSP.Task03) in KG)
+
 def proof(t, depth=0):
     pad = "    " * depth
     if t in g:
@@ -44,3 +54,5 @@ def proof(t, depth=0):
 
 print()
 proof((HOSP.Pharmacy, HOSP.reachable, HOSP.ICU))
+print()
+proof((HOSP.Robot1, HOSP.capableFor, HOSP.Task01))
