@@ -19,7 +19,16 @@ def r2(G):
         for task, _, _ in G.triples((None, HOSP.requiresCapability, cap)):
             yield (robot, HOSP.capableFor, task), "R2", [(robot, HOSP.hasCapability, cap), (task, HOSP.requiresCapability, cap)]
 
-RULES = [r1_base, r1_step, r2]
+def r3(G):
+    # default: a task to a zone the robot is restricted in is blocked...
+    for robot, _, zone in G.triples((None, HOSP.restrictedIn, None)):
+        for task, _, _ in G.triples((None, HOSP.destination, zone)):
+            for _, _, prio in G.triples((task, HOSP.hasPriority, None)):
+                # ...except when the task is Urgent
+                if prio != HOSP.Urgent:
+                    yield (task, HOSP.blockedByRestriction, zone), "R3", [(robot, HOSP.restrictedIn, zone), (task, HOSP.destination, zone), (task, HOSP.hasPriority, prio)]
+
+RULES = [r1_base, r1_step, r2, r3]
 
 def forward_chain(stated, rules):
     G = Graph(); G += stated
@@ -56,3 +65,7 @@ print()
 proof((HOSP.Pharmacy, HOSP.reachable, HOSP.ICU))
 print()
 proof((HOSP.Robot1, HOSP.capableFor, HOSP.Task01))
+
+print()
+print("blocked:", sorted(short(t) for t, _, _ in KG.triples((None, HOSP.blockedByRestriction, None))))
+proof((HOSP.Task18, HOSP.blockedByRestriction, HOSP.ICU))
