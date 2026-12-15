@@ -48,10 +48,38 @@ def forward_chain(stated, rules):
             if h not in G:
                 G.add(h); why[h] = (r, body)
 
-# Two passes: R4 uses "not blocked", so every blocked fact must be finished first.
-KG1, why1 = forward_chain(g, [r1_base, r1_step, r2, r3])
-KG, why2 = forward_chain(KG1, [r4])
-why = {**why1, **why2}
+def run(kb, with_sensors=False):
+    """Run all rules on kb. Returns (graph with stated + derived facts, why)."""
+    stated = Graph(); stated += kb
+    if with_sensors:                      # approach B: add the sensor readings (R5 will use them)
+        stated.parse("sensors.ttl")
+    # Two passes: R4 uses "not blocked", so every blocked fact must be finished first.
+    KG1, why1 = forward_chain(stated, [r1_base, r1_step, r2, r3])
+    KG, why2 = forward_chain(KG1, [r4])
+    return KG, {**why1, **why2}
+
+KG, why = run(g)
+
+def decide(task, robot=HOSP.Robot1):
+    """Returns ("allowed" or "refused", [reasons]) for a task like "Task18"."""
+    t = HOSP[task] if isinstance(task, str) else task
+    dest = g.value(t, HOSP.destination)
+    start = g.value(robot, HOSP.locatedIn)
+    if (robot, HOSP.mayDo, t) in KG:
+        reasons = ["capable, destination reachable, no restriction in the way"]
+        if (robot, HOSP.restrictedIn, dest) in g:
+            reasons = ["restricted zone, but the task is Urgent (exception)"]
+        return "allowed", reasons
+    reasons = []
+    if (robot, HOSP.capableFor, t) not in KG:
+        reasons.append("robot lacks the required capability")
+    if start is None:
+        reasons.append("robot location unknown")
+    elif dest is not None and (start, HOSP.reachable, dest) not in KG:
+        reasons.append("destination unreachable")
+    if (t, HOSP.blockedByRestriction, dest) in KG:
+        reasons.append("restricted zone and the task is not Urgent")
+    return "refused", reasons
 
 def proof(t, depth=0):
     pad = "    " * depth
@@ -63,10 +91,10 @@ def proof(t, depth=0):
         for b in body:
             proof(b, depth + 1)
 
-allowed = sorted(short(t) for _, _, t in KG.triples((HOSP.Robot1, HOSP.mayDo, None)))
-print(len(allowed), "tasks allowed:", allowed)
-refused = sorted(short(t) for t, _, _ in KG.triples((None, HOSP.destination, None)) if (HOSP.Robot1, HOSP.mayDo, t) not in KG)
-print(len(refused), "tasks refused:", refused)
-
-print()
-proof((HOSP.Robot1, HOSP.mayDo, HOSP.Task02))
+if __name__ == "__main__":
+    for i in range(1, 22):
+        name = f"Task{i:02d}"
+        decision, reasons = decide(name)
+        print(name, decision, "-", "; ".join(reasons))
+    print()
+    proof((HOSP.Robot1, HOSP.mayDo, HOSP.Task02))
