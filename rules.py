@@ -28,7 +28,14 @@ def r3(G):
                 if prio != HOSP.Urgent:
                     yield (task, HOSP.blockedByRestriction, zone), "R3", [(robot, HOSP.restrictedIn, zone), (task, HOSP.destination, zone), (task, HOSP.hasPriority, prio)]
 
-RULES = [r1_base, r1_step, r2, r3]
+def r4(G):
+    # the robot may do a task if it is capable, the destination is reachable
+    # from where the robot is, and the task is NOT blocked by a restriction
+    for robot, _, task in G.triples((None, HOSP.capableFor, None)):
+        for _, _, start in G.triples((robot, HOSP.locatedIn, None)):
+            for _, _, dest in G.triples((task, HOSP.destination, None)):
+                if (start, HOSP.reachable, dest) in G and (task, HOSP.blockedByRestriction, dest) not in G:
+                    yield (robot, HOSP.mayDo, task), "R4", [(robot, HOSP.capableFor, task), (robot, HOSP.locatedIn, start), (task, HOSP.destination, dest), (start, HOSP.reachable, dest)]
 
 def forward_chain(stated, rules):
     G = Graph(); G += stated
@@ -41,15 +48,10 @@ def forward_chain(stated, rules):
             if h not in G:
                 G.add(h); why[h] = (r, body)
 
-KG, why = forward_chain(g, RULES)
-
-reach = {short(c) for _, _, c in KG.triples((HOSP.Pharmacy, HOSP.reachable, None))}
-print(len(reach), "zones reachable from Pharmacy")
-print("Annex reachable?", (HOSP.Pharmacy, HOSP.reachable, HOSP.Annex) in KG)
-
-capable = {short(t) for _, _, t in KG.triples((HOSP.Robot1, HOSP.capableFor, None))}
-print(len(capable), "tasks Robot1 is capable for")
-print("Task03 capable?", (HOSP.Robot1, HOSP.capableFor, HOSP.Task03) in KG)
+# Two passes: R4 uses "not blocked", so every blocked fact must be finished first.
+KG1, why1 = forward_chain(g, [r1_base, r1_step, r2, r3])
+KG, why2 = forward_chain(KG1, [r4])
+why = {**why1, **why2}
 
 def proof(t, depth=0):
     pad = "    " * depth
@@ -61,11 +63,10 @@ def proof(t, depth=0):
         for b in body:
             proof(b, depth + 1)
 
-print()
-proof((HOSP.Pharmacy, HOSP.reachable, HOSP.ICU))
-print()
-proof((HOSP.Robot1, HOSP.capableFor, HOSP.Task01))
+allowed = sorted(short(t) for _, _, t in KG.triples((HOSP.Robot1, HOSP.mayDo, None)))
+print(len(allowed), "tasks allowed:", allowed)
+refused = sorted(short(t) for t, _, _ in KG.triples((None, HOSP.destination, None)) if (HOSP.Robot1, HOSP.mayDo, t) not in KG)
+print(len(refused), "tasks refused:", refused)
 
 print()
-print("blocked:", sorted(short(t) for t, _, _ in KG.triples((None, HOSP.blockedByRestriction, None))))
-proof((HOSP.Task18, HOSP.blockedByRestriction, HOSP.ICU))
+proof((HOSP.Robot1, HOSP.mayDo, HOSP.Task02))
