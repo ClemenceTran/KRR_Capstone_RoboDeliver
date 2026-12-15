@@ -31,3 +31,16 @@ KG, why = forward_chain(g, RULES)
 reach = {short(c) for _, _, c in KG.triples((HOSP.Pharmacy, HOSP.reachable, None))}
 print(len(reach), "zones reachable from Pharmacy")
 print("Annex reachable?", (HOSP.Pharmacy, HOSP.reachable, HOSP.Annex) in KG)
+
+def proof(t, depth=0):
+    pad = "    " * depth
+    if t in g:
+        print(pad + " ".join(short(x) for x in t), "   [stated]")
+    else:
+        rule, body = why[t]
+        print(pad + " ".join(short(x) for x in t), f"   [{rule}]")
+        for b in body:
+            proof(b, depth + 1)
+
+print()
+proof((HOSP.Pharmacy, HOSP.reachable, HOSP.ICU))
