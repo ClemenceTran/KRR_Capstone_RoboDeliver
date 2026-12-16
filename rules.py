@@ -1,7 +1,17 @@
+from pathlib import Path
 from rdflib import Graph, Namespace
 
+BASE_DIR = Path(__file__).resolve().parent
+
+KB_FILE = BASE_DIR / "robodeliver_model" / "kb.ttl"
+#SENSOR_FILE = BASE_DIR / "sensors.ttl"
+SENSOR_FILE = BASE_DIR / "sensors_experiment.ttl"
+
 HOSP = Namespace("http://example.org/hospital#")
-g = Graph().parse("kb.ttl")
+
+g = Graph()
+g.parse(str(KB_FILE), format="turtle")
+
 short = lambda x: x.n3(g.namespace_manager)
 
 def r1_base(G):
@@ -56,18 +66,39 @@ def forward_chain(stated, rules):
                 G.add(h); why[h] = (r, body)
 
 def run(kb, with_sensors=False):
-    """Run all rules on kb. Returns (graph with stated + derived facts, why)."""
-    stated = Graph(); stated += kb
-    if with_sensors:                      # approach B: add the sensor readings
-        stated.parse("sensors.ttl")
-    # Two passes: R4 uses "not blocked" and "not held", so those facts must be finished first.
-    KG1, why1 = forward_chain(stated, [r1_base, r1_step, r2, r3, r5])
+    stated = Graph()
+    stated += kb
+
+    if with_sensors:
+        # Replace old human-status facts with the updated snapshot.
+        for triple in list(stated.triples(
+            (None, HOSP.hasHumanStatus, None)
+        )):
+            stated.remove(triple)
+
+        stated.parse(
+            str(SENSOR_FILE),
+            format="turtle"
+        )
+
+    KG1, why1 = forward_chain(
+        stated, [r1_base, r1_step, r2, r3, r5]
+    )
     KG, why2 = forward_chain(KG1, [r4])
+
     return KG, {**why1, **why2}
 
 KG, why = run(g)                              # approach A: graph only
 KG_B, why_B = run(g, with_sensors=True)       # approach B: graph + sensors
-g_B = Graph(); g_B += g; g_B.parse("sensors.ttl")   # stated facts of approach B
+g_B = Graph()
+g_B += g
+
+for triple in list(g_B.triples(
+    (None, HOSP.hasHumanStatus, None)
+)):
+    g_B.remove(triple)
+
+g_B.parse(str(SENSOR_FILE), format="turtle")  # stated facts of approach B
 
 def decide(task, with_sensors=False, robot=HOSP.Robot1):
     """Returns ("allowed" or "refused", [reasons]) for a task like "Task18"."""
@@ -107,7 +138,7 @@ def proof(t, depth=0, w=None, st=None):
 
 if __name__ == "__main__":
     print("task    approach A (graph only)    |    approach B (graph + sensors)")
-    for i in range(1, 22):
+    for i in range(1, 21):
         name = f"Task{i:02d}"
         a, ra = decide(name)
         b, rb = decide(name, with_sensors=True)
@@ -115,5 +146,20 @@ if __name__ == "__main__":
     print()
     proof((HOSP.Robot1, HOSP.mayDo, HOSP.Task02))
     print()
-    print("Why is Task11 on hold in approach B?")
-    proof((HOSP.Task11, HOSP.heldForPerson, HOSP.Reception), w=why_B, st=g_B)
+    print("Why is Task11 no longer held in approach B?")
+
+    task11_hold = (
+        HOSP.Task11,
+        HOSP.heldForPerson,
+        HOSP.Reception
+    )
+
+    if task11_hold in why_B:
+        proof(task11_hold, w=why_B, st=g_B)
+    else:
+        print("No human-presence hold was derived for Task11.")
+
+    print(
+        "Reception status in updated snapshot:",
+        g_B.value(HOSP.Reception, HOSP.hasHumanStatus)
+    )
